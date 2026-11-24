@@ -135,7 +135,7 @@ public enum OptimizationSupportStatus: String, Codable, Hashable, Sendable {
 }
 
 public enum SimulatorOptimizationPolicy {
-  public static let supportedRuntimeVersions: Set<String> = ["26.3.1", "26.5", "27.0"]
+  public static let supportedRuntimeVersions: Set<String> = ["26.3.1", "26.5", "27.0", "27.2"]
 
   static func supports(
     _ version: String,

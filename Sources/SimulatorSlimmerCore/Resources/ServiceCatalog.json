@@ -3,7 +3,8 @@
   "supportedRuntimeVersions": [
     "26.3.1",
     "26.5",
-    "27.0"
+    "27.0",
+    "27.2"
   ],
   "categories": [
     {
@@ -563,6 +564,62 @@
       "minimumRuntimeMajor": 26
     },
     {
+      "id": "intelligence.agent-store",
+      "label": "com.apple.GenerativeFunctions.agentstored",
+      "name": "智能代理会话存储",
+      "impact": "停用后生成式智能代理的会话记录和媒体存储不可用。",
+      "categoryID": "siri",
+      "risk": "moderate",
+      "profiles": [
+        "recommended",
+        "extreme"
+      ],
+      "alwaysEnabled": false,
+      "minimumRuntimeMajor": 27
+    },
+    {
+      "id": "intelligence.image-playground",
+      "label": "com.apple.imageplaygroundd",
+      "name": "图像乐园后台",
+      "impact": "停用后 Image Playground 相关图像生成任务不可用。",
+      "categoryID": "siri",
+      "risk": "moderate",
+      "profiles": [
+        "recommended",
+        "extreme"
+      ],
+      "alwaysEnabled": false,
+      "minimumRuntimeMajor": 27
+    },
+    {
+      "id": "intelligence.speech-maintenance",
+      "label": "com.apple.speechmaintenanced",
+      "name": "语音识别维护",
+      "impact": "停用后设备端语音识别组件不会在后台执行维护任务。",
+      "categoryID": "siri",
+      "risk": "moderate",
+      "profiles": [
+        "recommended",
+        "extreme"
+      ],
+      "alwaysEnabled": false,
+      "minimumRuntimeMajor": 27
+    },
+    {
+      "id": "intelligence.text-context",
+      "label": "com.apple.textcontextd",
+      "name": "文本上下文分析",
+      "impact": "停用后系统无法构建个性化文本上下文信息。",
+      "categoryID": "siri",
+      "risk": "moderate",
+      "profiles": [
+        "recommended",
+        "extreme"
+      ],
+      "alwaysEnabled": false,
+      "minimumRuntimeMajor": 27
+    },
+    {
       "id": "discovery.search",
       "label": "com.apple.searchd",
       "name": "系统搜索查询",
@@ -631,6 +688,20 @@
       ],
       "alwaysEnabled": false,
       "minimumRuntimeMajor": 26
+    },
+    {
+      "id": "discovery.hybrid-search",
+      "label": "com.apple.hybridsearchd",
+      "name": "混合搜索服务",
+      "impact": "停用后生成式混合搜索的后台索引与查询不可用。",
+      "categoryID": "search",
+      "risk": "high",
+      "profiles": [
+        "recommended",
+        "extreme"
+      ],
+      "alwaysEnabled": false,
+      "minimumRuntimeMajor": 27
     },
     {
       "id": "cloud.apple-account",
@@ -926,6 +997,20 @@
       ],
       "alwaysEnabled": false,
       "minimumRuntimeMajor": 26
+    },
+    {
+      "id": "cloud.sharing-management",
+      "label": "com.apple.cksharingmanagementd",
+      "name": "CloudKit 共享管理",
+      "impact": "停用后 CloudKit 共享权限与成员管理后台同步不可用。",
+      "categoryID": "icloud",
+      "risk": "high",
+      "profiles": [
+        "recommended",
+        "extreme"
+      ],
+      "alwaysEnabled": false,
+      "minimumRuntimeMajor": 27
     },
     {
       "id": "delivery.app-store",
@@ -1285,6 +1370,19 @@
       ],
       "alwaysEnabled": false,
       "minimumRuntimeMajor": 26
+    },
+    {
+      "id": "web.guided-browsing",
+      "label": "com.apple.guidedbrowsingd",
+      "name": "引导浏览服务",
+      "impact": "停用后网页引导浏览相关的系统后台支持不可用。",
+      "categoryID": "web",
+      "risk": "moderate",
+      "profiles": [
+        "extreme"
+      ],
+      "alwaysEnabled": false,
+      "minimumRuntimeMajor": 27
     },
     {
       "id": "imported.com.apple.familycircled",
@@ -1868,6 +1966,20 @@
       "minimumRuntimeMajor": 26
     },
     {
+      "id": "apps.shazam-events",
+      "label": "com.apple.shazameventsd",
+      "name": "Shazam 活动服务",
+      "impact": "停用后 Shazam 演出与活动信息不会在后台更新。",
+      "categoryID": "apps",
+      "risk": "low",
+      "profiles": [
+        "recommended",
+        "extreme"
+      ],
+      "alwaysEnabled": false,
+      "minimumRuntimeMajor": 27
+    },
+    {
       "id": "communication.identity",
       "label": "com.apple.identityservicesd",
       "name": "通信身份服务",
@@ -1964,6 +2076,20 @@
       ],
       "alwaysEnabled": false,
       "minimumRuntimeMajor": 26
+    },
+    {
+      "id": "communication.messages-escrow",
+      "label": "com.apple.messagesescrowd",
+      "name": "信息托管服务",
+      "impact": "停用后信息加密托管与恢复相关后台流程不可用。",
+      "categoryID": "messaging",
+      "risk": "high",
+      "profiles": [
+        "recommended",
+        "extreme"
+      ],
+      "alwaysEnabled": false,
+      "minimumRuntimeMajor": 27
     },
     {
       "id": "communication.continuity",
@@ -2467,6 +2593,32 @@
       ],
       "alwaysEnabled": false,
       "minimumRuntimeMajor": 26
+    },
+    {
+      "id": "extras.device-configuration-agent",
+      "label": "com.apple.DeviceConfigurationAgent",
+      "name": "设备配置代理",
+      "impact": "停用后系统声明式设备配置与管理描述文件同步可能受限。",
+      "categoryID": "other",
+      "risk": "high",
+      "profiles": [
+        "extreme"
+      ],
+      "alwaysEnabled": false,
+      "minimumRuntimeMajor": 27
+    },
+    {
+      "id": "extras.device-configuration",
+      "label": "com.apple.deviceconfigurationd",
+      "name": "设备配置服务",
+      "impact": "停用后依赖系统设备配置框架的企业或管理配置测试可能失败。",
+      "categoryID": "other",
+      "risk": "high",
+      "profiles": [
+        "extreme"
+      ],
+      "alwaysEnabled": false,
+      "minimumRuntimeMajor": 27
     },
     {
       "id": "core.share-sheet",

@@ -10,9 +10,9 @@ struct ServiceCatalogContractTests {
     let catalog = try loadCatalog()
 
     #expect(catalog.schemaVersion == 1)
-    #expect(catalog.supportedRuntimeVersions == ["26.3.1", "26.5", "27.0"])
+    #expect(catalog.supportedRuntimeVersions == ["26.3.1", "26.5", "27.0", "27.2"])
     #expect(catalog.categories.count == 15)
-    #expect(catalog.services.count == 171)
+    #expect(catalog.services.count == 182)
     #expect(catalog.categories.allSatisfy { containsHanCharacter($0.name) })
     #expect(catalog.categories.allSatisfy { containsHanCharacter($0.summary) })
     #expect(
@@ -70,8 +70,8 @@ struct ServiceCatalogContractTests {
       !$0.alwaysEnabled && $0.risk != .protected
     }
 
-    #expect(recommended.count == 142)
-    #expect(extreme.count == 170)
+    #expect(recommended.count == 150)
+    #expect(extreme.count == 181)
     #expect(recommended.isSubset(of: extreme))
     #expect(extreme == Set(mutable.map(\.label)))
 
@@ -80,6 +80,11 @@ struct ServiceCatalogContractTests {
       "web",
       "photos",
     ]
+    let recommendedKeptLabels: Set<String> = [
+      "com.apple.devicecheckd",
+      "com.apple.DeviceConfigurationAgent",
+      "com.apple.deviceconfigurationd",
+    ]
     for service in catalog.services {
       if service.alwaysEnabled || service.risk == .protected {
         #expect(service.profiles.isEmpty)
@@ -87,7 +92,7 @@ struct ServiceCatalogContractTests {
         #expect(service.profiles.contains(.extreme))
         let shouldRemainEnabled =
           recommendedKeptCategoryIDs.contains(service.categoryID)
-          || service.label == "com.apple.devicecheckd"
+          || recommendedKeptLabels.contains(service.label)
         #expect(service.profiles.contains(.recommended) == !shouldRemainEnabled)
       }
       #expect(!service.profiles.contains(.custom))
@@ -105,7 +110,7 @@ struct ServiceCatalogContractTests {
     }
 
     #expect(protectedLabels == ["com.apple.sharingd"])
-    #expect(optimizationCandidates.count == 170)
+    #expect(optimizationCandidates.count == 181)
     #expect(!catalog.services.contains { $0.label == "com.apple.SpringBoard" })
     #expect(!catalog.services.contains { $0.label == "com.apple.backboardd" })
 
@@ -149,13 +154,29 @@ struct ServiceCatalogContractTests {
   func everyServiceHasAnExplicitRuntimeRange() throws {
     let catalog = try loadCatalog()
 
+    let introducedIn27: Set<String> = [
+      "com.apple.GenerativeFunctions.agentstored",
+      "com.apple.imageplaygroundd",
+      "com.apple.speechmaintenanced",
+      "com.apple.textcontextd",
+      "com.apple.hybridsearchd",
+      "com.apple.cksharingmanagementd",
+      "com.apple.guidedbrowsingd",
+      "com.apple.shazameventsd",
+      "com.apple.messagesescrowd",
+      "com.apple.DeviceConfigurationAgent",
+      "com.apple.deviceconfigurationd",
+    ]
+    let removedIn27: Set<String> = [
+      "com.apple.appleidsetupd",
+      "com.apple.askpermissiond",
+      "com.apple.speechmodeltrainingd",
+    ]
+
     for service in catalog.services {
       let minimum = try #require(service.minimumRuntimeMajor)
-      #expect(minimum == 26)
-      let removed = [
-        "com.apple.appleidsetupd", "com.apple.askpermissiond", "com.apple.speechmodeltrainingd",
-      ].contains(service.label)
-      #expect(service.maximumRuntimeMajor == (removed ? 26 : nil))
+      #expect(minimum == (introducedIn27.contains(service.label) ? 27 : 26))
+      #expect(service.maximumRuntimeMajor == (removedIn27.contains(service.label) ? 26 : nil))
     }
   }
 

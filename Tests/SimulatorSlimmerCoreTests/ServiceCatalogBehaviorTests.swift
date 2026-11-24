@@ -218,21 +218,38 @@ struct ServiceCatalogBehaviorTests {
     )
     #expect(runtime.optimizationSupport == .supported)
     let services = catalog.applicableServices(runtimeVersion: "27.0")
-    #expect(services.count == 168)
+    #expect(services.count == 179)
     let excluded: Set<String> = [
       "com.apple.appleidsetupd", "com.apple.askpermissiond", "com.apple.speechmodeltrainingd",
     ]
-    #expect(Set(services.map(\.label)).isDisjoint(with: excluded))
-    #expect(
-      excluded.isSubset(of: Set(catalog.applicableServices(runtimeVersion: "26.5").map(\.label))))
+    let addedIn27: Set<String> = [
+      "com.apple.GenerativeFunctions.agentstored",
+      "com.apple.imageplaygroundd",
+      "com.apple.speechmaintenanced",
+      "com.apple.textcontextd",
+      "com.apple.hybridsearchd",
+      "com.apple.cksharingmanagementd",
+      "com.apple.guidedbrowsingd",
+      "com.apple.shazameventsd",
+      "com.apple.messagesescrowd",
+      "com.apple.DeviceConfigurationAgent",
+      "com.apple.deviceconfigurationd",
+    ]
+    let labels27 = Set(services.map(\.label))
+    let labels26 = Set(catalog.applicableServices(runtimeVersion: "26.5").map(\.label))
+    #expect(labels27.isDisjoint(with: excluded))
+    #expect(addedIn27.isSubset(of: labels27))
+    #expect(excluded.isSubset(of: labels26))
+    #expect(labels26.isDisjoint(with: addedIn27))
     let plan = catalog.plan(
       deviceID: SimulatorID(rawValue: "11111111-2222-4333-8444-555555555555"),
-      runtimeVersion: "27.0", profile: .extreme, currentDisabledLabels: []
+      runtimeVersion: "27.2", profile: .extreme, currentDisabledLabels: []
     )
-    #expect(plan.changes.count == 167)
+    #expect(plan.changes.count == 178)
     #expect(Set(plan.changes.map(\.label)).isDisjoint(with: excluded))
-    for version in ["27.1", "27.2.1", "28.0", "30.0"] {
-      #expect(catalog.applicableServices(runtimeVersion: version).count == 168)
+    #expect(addedIn27.isSubset(of: Set(plan.changes.map(\.label))))
+    for version in ["27.1", "27.2", "27.2.1", "28.0", "30.0"] {
+      #expect(catalog.applicableServices(runtimeVersion: version).count == 179)
       #expect(
         SimulatorRuntime(
           id: "com.apple.CoreSimulator.SimRuntime.iOS-27-1",
