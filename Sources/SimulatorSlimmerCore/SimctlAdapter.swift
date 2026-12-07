@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 protocol SimulatorControlling: Sendable {
@@ -34,15 +35,42 @@ extension SimulatorControlling {
 }
 
 struct SimctlAdapter: SimulatorControlling, Sendable {
+  private enum SimulatorApplicationKind {
+    case deviceHub
+    case simulator
+  }
+
+  private struct ResolvedSimulatorApplication {
+    let kind: SimulatorApplicationKind
+    let url: URL
+
+    func openArguments(for deviceID: SimulatorID) -> [String] {
+      switch kind {
+      case .deviceHub:
+        ["-a", url.path, "devices:///manage/select?id=\(deviceID.rawValue)"]
+      case .simulator:
+        ["-a", url.path, "--args", "-CurrentDeviceUDID", deviceID.rawValue]
+      }
+    }
+  }
+
   private let runner: any CommandRunning
   private let decoder: JSONDecoder
+  private let applicationURLForBundleIdentifier: @Sendable (String) -> URL?
   private let xcrunURL = URL(fileURLWithPath: "/usr/bin/xcrun")
   private let openURL = URL(fileURLWithPath: "/usr/bin/open")
   private static let launchdDomain = "user/foreground"
+  private static let deviceHubBundleIdentifier = "com.apple.dt.Devices"
+  private static let simulatorBundleIdentifier = "com.apple.iphonesimulator"
 
-  init(runner: any CommandRunning = FoundationCommandRunner()) {
+  init(
+    runner: any CommandRunning = FoundationCommandRunner(),
+    applicationURLForBundleIdentifier: @escaping @Sendable (String) -> URL? =
+      Self.defaultApplicationURL(forBundleIdentifier:)
+  ) {
     self.runner = runner
     self.decoder = JSONDecoder()
+    self.applicationURLForBundleIdentifier = applicationURLForBundleIdentifier
   }
 
   func inventory() async throws -> SimulatorInventory {
@@ -378,21 +406,112 @@ struct SimctlAdapter: SimulatorControlling, Sendable {
     guard developerPath.hasPrefix("/") else {
       throw SimulatorWorkspaceError.invalidDeveloperDirectory
     }
-    let developer = URL(fileURLWithPath: developerPath, isDirectory: true)
-    let deviceHub = developer.deletingLastPathComponent()
-      .appendingPathComponent("Applications/DeviceHub.app")
-    let simulator = developer.appendingPathComponent("Applications/Simulator.app")
-    let arguments: [String]
-    if FileManager.default.fileExists(atPath: deviceHub.path) {
-      arguments = ["-a", deviceHub.path, "devices:///manage/select?id=\(id.rawValue)"]
-    } else if FileManager.default.fileExists(atPath: simulator.path) {
-      arguments = ["-a", simulator.path, "--args", "-CurrentDeviceUDID", id.rawValue]
-    } else {
+    guard let application = resolveSimulatorApplication(developerPath: developerPath) else {
       throw SimulatorWorkspaceError.simulatorApplicationNotFound
     }
     _ = try await runner.run(
-      Command(executable: openURL, arguments: arguments, timeout: .seconds(20))
+      Command(
+        executable: openURL,
+        arguments: application.openArguments(for: id),
+        timeout: .seconds(20)
+      )
     )
+  }
+
+  private func resolveSimulatorApplication(
+    developerPath: String
+  ) -> ResolvedSimulatorApplication? {
+    let rawDeveloper = URL(fileURLWithPath: developerPath, isDirectory: true)
+    let resolvedDeveloper = rawDeveloper.resolvingSymlinksInPath()
+    var searchRoots = [rawDeveloper]
+    if resolvedDeveloper.path != rawDeveloper.path {
+      searchRoots.append(resolvedDeveloper)
+    }
+
+    let fileManager = FileManager.default
+    for root in searchRoots {
+      for candidate in Self.candidateApplications(for: root)
+      where fileManager.fileExists(atPath: candidate.url.path) {
+        return candidate
+      }
+    }
+
+    let fallbackOrder: [(SimulatorApplicationKind, String)] = [
+      (.deviceHub, Self.deviceHubBundleIdentifier),
+      (.simulator, Self.simulatorBundleIdentifier),
+    ]
+    for (kind, bundleIdentifier) in fallbackOrder {
+      if let url = applicationURLForBundleIdentifier(bundleIdentifier),
+        fileManager.fileExists(atPath: url.path)
+      {
+        return ResolvedSimulatorApplication(kind: kind, url: url)
+      }
+    }
+    return nil
+  }
+
+  private static func candidateApplications(
+    for developer: URL
+  ) -> [ResolvedSimulatorApplication] {
+    var candidates: [ResolvedSimulatorApplication] = [
+      .init(
+        kind: .deviceHub,
+        url: developer.deletingLastPathComponent()
+          .appendingPathComponent("Applications/DeviceHub.app")
+      ),
+      .init(
+        kind: .deviceHub,
+        url: developer.appendingPathComponent("Applications/DeviceHub.app")
+      ),
+      .init(
+        kind: .simulator,
+        url: developer.appendingPathComponent("Applications/Simulator.app")
+      ),
+      .init(
+        kind: .simulator,
+        url: developer.deletingLastPathComponent()
+          .appendingPathComponent("Applications/Simulator.app")
+      ),
+    ]
+    if developer.pathExtension == "app" {
+      candidates.append(contentsOf: [
+        .init(
+          kind: .deviceHub,
+          url: developer.appendingPathComponent("Contents/Applications/DeviceHub.app")
+        ),
+        .init(
+          kind: .simulator,
+          url: developer.appendingPathComponent("Contents/Developer/Applications/Simulator.app")
+        ),
+      ])
+    }
+    return candidates
+  }
+
+  private static func defaultApplicationURL(forBundleIdentifier bundleIdentifier: String) -> URL? {
+    if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier),
+      FileManager.default.fileExists(atPath: url.path)
+    {
+      return url
+    }
+    let standardCandidates: [String] =
+      switch bundleIdentifier {
+      case deviceHubBundleIdentifier:
+        [
+          "/Applications/Xcode.app/Contents/Applications/DeviceHub.app",
+          "/Applications/Xcode.app/Contents/Developer/Applications/DeviceHub.app",
+        ]
+      case simulatorBundleIdentifier:
+        [
+          "/Applications/Xcode.app/Contents/Developer/Applications/Simulator.app",
+          "/Applications/Xcode.app/Contents/Applications/Simulator.app",
+        ]
+      default:
+        []
+      }
+    return standardCandidates
+      .first { FileManager.default.fileExists(atPath: $0) }
+      .map { URL(fileURLWithPath: $0) }
   }
 
   static func parseDisabledLabels(_ output: String) -> Set<String> {

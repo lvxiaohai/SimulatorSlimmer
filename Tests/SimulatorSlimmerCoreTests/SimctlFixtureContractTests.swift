@@ -110,7 +110,10 @@ struct SimctlFixtureContractTests {
       "--print-path": developerPath,
     ])
     do {
-      try await SimctlAdapter(runner: runner).openSimulator(
+      try await SimctlAdapter(
+        runner: runner,
+        applicationURLForBundleIdentifier: { _ in nil }
+      ).openSimulator(
         SimulatorID(rawValue: "11111111-2222-4333-8444-555555555555")
       )
       Issue.record("缺少显示应用时不应成功")
@@ -122,6 +125,88 @@ struct SimctlFixtureContractTests {
       default: Issue.record("错误类型不符合预期：\(error)")
       }
     }
+  }
+
+  @Test("Developer 路径为符号链接时可解析真实 Xcode 内的 Device Hub")
+  func openingSimulatorResolvesDeveloperSymlink() async throws {
+    let deviceID = "11111111-2222-4333-8444-555555555555"
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let realDeveloper = root.appendingPathComponent("Xcode.app/Contents/Developer")
+    let deviceHub = root.appendingPathComponent("Xcode.app/Contents/Applications/DeviceHub.app")
+    let symlinkDeveloper = root.appendingPathComponent("links/active-developer")
+    try FileManager.default.createDirectory(at: realDeveloper, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: deviceHub, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(
+      at: symlinkDeveloper.deletingLastPathComponent(),
+      withIntermediateDirectories: true
+    )
+    try FileManager.default.createSymbolicLink(
+      atPath: symlinkDeveloper.path,
+      withDestinationPath: realDeveloper.path
+    )
+    defer { try? FileManager.default.removeItem(at: root) }
+
+    let resolvedDeviceHub = deviceHub.resolvingSymlinksInPath()
+    let runner = FixtureCommandRunner(outputs: [
+      "simctl list runtimes -j": try fixtureText(named: "simctl-list-runtimes", extension: "json"),
+      "simctl list devices -j": try fixtureText(named: "simctl-list-devices", extension: "json"),
+      "--print-path": symlinkDeveloper.path + "\n",
+      "-a \(resolvedDeviceHub.path) devices:///manage/select?id=\(deviceID)": "",
+    ])
+
+    try await SimctlAdapter(
+      runner: runner,
+      applicationURLForBundleIdentifier: { _ in nil }
+    ).openSimulator(SimulatorID(rawValue: deviceID))
+  }
+
+  @Test("选定 Developer 目录缺少显示应用时按 Bundle ID 回退查找", arguments: [true, false])
+  func openingSimulatorFallsBackToBundleIdentifierLookup(useDeviceHub: Bool) async throws {
+    let deviceID = "11111111-2222-4333-8444-555555555555"
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let fallbackApp = root.appendingPathComponent(useDeviceHub ? "DeviceHub.app" : "Simulator.app")
+    try FileManager.default.createDirectory(at: fallbackApp, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+
+    let expectedBundleID = useDeviceHub ? "com.apple.dt.Devices" : "com.apple.iphonesimulator"
+    let openArguments =
+      useDeviceHub
+      ? "-a \(fallbackApp.path) devices:///manage/select?id=\(deviceID)"
+      : "-a \(fallbackApp.path) --args -CurrentDeviceUDID \(deviceID)"
+    let runner = FixtureCommandRunner(outputs: [
+      "simctl list runtimes -j": try fixtureText(named: "simctl-list-runtimes", extension: "json"),
+      "simctl list devices -j": try fixtureText(named: "simctl-list-devices", extension: "json"),
+      "--print-path": "/missing-\(UUID().uuidString)/Contents/Developer\n",
+      openArguments: "",
+    ])
+
+    try await SimctlAdapter(
+      runner: runner,
+      applicationURLForBundleIdentifier: { $0 == expectedBundleID ? fallbackApp : nil }
+    ).openSimulator(SimulatorID(rawValue: deviceID))
+  }
+
+  @Test("Simulator 位于 Contents/Applications 时也可正常打开")
+  func openingSimulatorSupportsContentsApplicationsLayout() async throws {
+    let deviceID = "11111111-2222-4333-8444-555555555555"
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let developer = root.appendingPathComponent("Xcode.app/Contents/Developer")
+    let simulator = root.appendingPathComponent("Xcode.app/Contents/Applications/Simulator.app")
+    try FileManager.default.createDirectory(at: developer, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: simulator, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+
+    let runner = FixtureCommandRunner(outputs: [
+      "simctl list runtimes -j": try fixtureText(named: "simctl-list-runtimes", extension: "json"),
+      "simctl list devices -j": try fixtureText(named: "simctl-list-devices", extension: "json"),
+      "--print-path": developer.path + "\n",
+      "-a \(simulator.path) --args -CurrentDeviceUDID \(deviceID)": "",
+    ])
+
+    try await SimctlAdapter(
+      runner: runner,
+      applicationURLForBundleIdentifier: { _ in nil }
+    ).openSimulator(SimulatorID(rawValue: deviceID))
   }
 
   @Test("显示模拟器不会启动已关机设备")
