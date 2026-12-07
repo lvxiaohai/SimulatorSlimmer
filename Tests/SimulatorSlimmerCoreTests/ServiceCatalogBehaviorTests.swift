@@ -267,15 +267,30 @@ struct ServiceCatalogBehaviorTests {
     }
   }
 
-  @Test("iOS 27 之前仍使用已有版本范围")
-  func onlyExplicitlyVerifiedRuntimeVersionsAreMutable() {
-    let catalog = makeBehaviorCatalog()
+  @Test("iOS 26 全系列沿用 26 服务规则且早于 iOS 26 不开放操作")
+  func iOS26SeriesSupportedAndOlderVersionsRejected() throws {
+    let catalog = try ServiceCatalog.bundled()
+    let expected26Labels = Set(catalog.applicableServices(runtimeVersion: "26.5").map(\.label))
 
-    #expect(!catalog.applicableServices(runtimeVersion: "26.3.1").isEmpty)
-    #expect(!catalog.applicableServices(runtimeVersion: "26.5").isEmpty)
-    #expect(catalog.applicableServices(runtimeVersion: "26.3").isEmpty)
-    #expect(catalog.applicableServices(runtimeVersion: "26.4").isEmpty)
-    #expect(catalog.applicableServices(runtimeVersion: "26.6").isEmpty)
+    for version in ["26.0", "26.3", "26.3.1", "26.4", "26.5", "26.6"] {
+      let services = catalog.applicableServices(runtimeVersion: version)
+      #expect(!services.isEmpty)
+      #expect(Set(services.map(\.label)) == expected26Labels)
+      #expect(
+        SimulatorRuntime(
+          id: "com.apple.CoreSimulator.SimRuntime.iOS-\(version.replacingOccurrences(of: ".", with: "-"))",
+          name: "iOS \(version)", version: version, isAvailable: true
+        ).optimizationSupport == .supported)
+    }
+
+    for version in ["18.5", "25.0", "25.9"] {
+      #expect(catalog.applicableServices(runtimeVersion: version).isEmpty)
+      #expect(
+        SimulatorRuntime(
+          id: "com.apple.CoreSimulator.SimRuntime.iOS-\(version.replacingOccurrences(of: ".", with: "-"))",
+          name: "iOS \(version)", version: version, isAvailable: true
+        ).optimizationSupport == .unsupportedRuntime)
+    }
   }
 }
 

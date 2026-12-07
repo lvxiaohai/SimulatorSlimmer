@@ -135,6 +135,7 @@ public enum OptimizationSupportStatus: String, Codable, Hashable, Sendable {
 }
 
 public enum SimulatorOptimizationPolicy {
+  public static let minimumSupportedMajorVersion = 26
   public static let supportedRuntimeVersions: Set<String> = ["26.3.1", "26.5", "27.0", "27.2"]
 
   static func supports(
@@ -146,7 +147,7 @@ public enum SimulatorOptimizationPolicy {
       components.allSatisfy({ !$0.isEmpty && $0.utf8.allSatisfy { (48...57).contains($0) } }),
       let major = Int(components[0])
     else { return false }
-    return major >= 27 || catalogVersions.contains(version)
+    return major >= minimumSupportedMajorVersion || catalogVersions.contains(version)
   }
 }
 
